@@ -37,3 +37,40 @@ $('sleepb').onclick=()=>{tick();s.sleep=!s.sleep;clearTimeout(busy);busy=null;dr
 $('room').onclick=()=>{if(!s.sleep)act('play','Хи-хи, щекотно!',{joy:3})};
 $('name').value=s.name; $('name').oninput=e=>{s.name=e.target.value;draw()};
 tick(); setInterval(tick,5000);
+
+// ===== Звуки (генерируются браузером, без файлов) =====
+let audio=null, muted=false;
+try{muted=localStorage.getItem('pyzhik-mute')==='1'}catch(e){}
+// ноты: [начальная частота, конечная частота, задержка в секундах, длительность]
+const SOUNDS={
+  feed:[[220,120,0,.1],[220,120,.3,.1],[220,120,.6,.1]],
+  playb:[[400,800,0,.15],[500,1000,.2,.15],[600,1200,.4,.2]],
+  washb:[[300,700,0,.08],[400,900,.15,.08],[250,600,.3,.08],[450,950,.45,.08]],
+  sleepb:[[500,350,0,.4],[350,220,.45,.6]],
+  room:[[700,1100,0,.1],[800,1300,.12,.1]]
+};
+function sound(id){
+  if(muted)return;
+  const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
+  audio=audio||new AC(); audio.resume();
+  for(const [from,to,delay,len] of SOUNDS[id]){
+    const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime+delay;
+    o.frequency.setValueAtTime(from,t); o.frequency.exponentialRampToValueAtTime(to,t+len);
+    g.gain.setValueAtTime(.2,t); g.gain.exponentialRampToValueAtTime(.001,t+len);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t+len);
+  }
+}
+// звук только если действие действительно выполнилось
+for(const id of Object.keys(SOUNDS)){
+  const el=$(id), run=el.onclick;
+  el.onclick=()=>{
+    const before=JSON.stringify([s.food,s.joy,s.clean,s.sleep].map(v=>Math.round(v)));
+    const asleep=s.sleep; run();
+    const after=JSON.stringify([s.food,s.joy,s.clean,s.sleep].map(v=>Math.round(v)));
+    if(id==='sleepb'||(!asleep&&(before!==after||id==='washb'||id==='room')))sound(id);
+  };
+}
+const mute=document.createElement('button');
+const label=()=>mute.textContent=muted?'Включить звук':'Выключить звук';
+mute.onclick=()=>{muted=!muted;label();try{localStorage.setItem('pyzhik-mute',muted?'1':'0')}catch(e){}};
+label(); document.querySelector('main').appendChild(mute);
