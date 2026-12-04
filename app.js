@@ -74,3 +74,85 @@ const mute=document.createElement('button');
 const label=()=>mute.textContent=muted?'Включить звук':'Выключить звук';
 mute.onclick=()=>{muted=!muted;label();try{localStorage.setItem('pyzhik-mute',muted?'1':'0')}catch(e){}};
 label(); document.querySelector('main').appendChild(mute);
+
+// ===== Мини-игры =====
+const css=document.createElement('style');
+css.textContent=`
+#game{position:fixed;inset:0;background:var(--bg);color:var(--fg);z-index:20;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;overflow:auto}
+#info{font-weight:700;text-align:center;margin:0}
+#field{position:relative;width:100%;max-width:380px;height:420px;flex:none;background:var(--wall);border-radius:20px;overflow:hidden;touch-action:manipulation}
+#field .apple{position:absolute;width:56px;height:56px;padding:0;border:0;background:none;font-size:40px}
+#field.pairs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px;box-sizing:border-box;height:auto}
+.pairs button{aspect-ratio:1;padding:0;font-size:32px}`;
+document.head.appendChild(css);
+
+let timers=[];
+function stopGame(){timers.forEach(clearInterval);timers=[];const g=$('game');if(g)g.remove()}
+function openGame(title){
+  tick();
+  if(s.sleep){$('say').textContent='Сначала разбудите';return null}
+  if(s.energy<15){$('say').textContent='Нет сил играть';return null}
+  stopGame();
+  const g=document.createElement('div'); g.id='game';
+  g.innerHTML=`<h2>${title}</h2><p id="info" aria-live="polite"></p><div id="field"></div><button id="exit">Назад к Пыжику</button>`;
+  document.body.appendChild(g); $('exit').onclick=stopGame;
+  return $('field');
+}
+function reward(joy){
+  tick(); s.joy=clamp(s.joy+joy); s.energy=clamp(s.energy-10); s.food=clamp(s.food-5);
+  draw(); sound('playb');
+}
+
+function apples(){
+  const field=openGame('Поймай яблоки'); if(!field)return;
+  let score=0, left=20;
+  const show=()=>$('info').textContent=`Поймано: ${score}. Осталось: ${left} с`;
+  show();
+  timers.push(setInterval(()=>{
+    const a=document.createElement('button'); a.className='apple'; a.textContent='🍎'; a.setAttribute('aria-label','Яблоко');
+    a.style.left=Math.random()*(field.clientWidth-56)+'px';
+    let y=-56; a.style.top=y+'px';
+    const fall=setInterval(()=>{y+=4;a.style.top=y+'px';if(y>field.clientHeight){a.remove();clearInterval(fall)}},25);
+    a.onpointerdown=()=>{score++;show();sound('room');a.remove();clearInterval(fall)};
+    field.appendChild(a); timers.push(fall);
+  },650));
+  timers.push(setInterval(()=>{
+    left--; show();
+    if(left>0)return;
+    timers.forEach(clearInterval);timers=[];field.innerHTML='';
+    reward(Math.min(30,score*2));
+    $('info').textContent=`Готово! Поймано яблок: ${score}`;
+  },1000));
+}
+
+function pairs(){
+  const field=openGame('Найди пары'); if(!field)return;
+  field.className='pairs';
+  const icons=['🍎','⭐','🎈','🐟','🌸','🍪','🎵','🌙'];
+  const cards=[...icons,...icons];
+  for(let i=cards.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cards[i],cards[j]]=[cards[j],cards[i]]}
+  let first=null, lock=false, found=0, moves=0;
+  $('info').textContent='Открывайте по две карточки';
+  for(const icon of cards){
+    const c=document.createElement('button'); c.textContent='?';
+    c.onclick=()=>{
+      if(lock||c.textContent!=='?')return;
+      c.textContent=icon;
+      if(!first){first=c;return}
+      moves++; $('info').textContent='Ходов: '+moves;
+      if(first.textContent===icon){
+        first=null; found++; sound('room');
+        if(found===icons.length){reward(30);$('info').textContent=`Победа за ${moves} ходов!`}
+      }else{
+        lock=true; const other=first; first=null;
+        setTimeout(()=>{c.textContent=other.textContent='?';lock=false},800);
+      }
+    };
+    field.appendChild(c);
+  }
+}
+
+for(const [text,start] of [['Игра: яблоки',apples],['Игра: пары',pairs]]){
+  const b=document.createElement('button'); b.textContent=text; b.onclick=start;
+  document.querySelector('.btns').appendChild(b);
+}
