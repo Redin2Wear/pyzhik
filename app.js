@@ -120,8 +120,8 @@ function apples(){
     left--; show();
     if(left>0)return;
     timers.forEach(clearInterval);timers=[];field.innerHTML='';
-    reward(Math.min(30,score*2));
-    $('info').textContent=`Готово! Поймано яблок: ${score}`;
+    reward(Math.min(30,score*2)); earn(score);
+    $('info').textContent=`Готово! Поймано яблок: ${score}. Монет: +${score}`;
   },1000));
 }
 
@@ -142,7 +142,7 @@ function pairs(){
       moves++; $('info').textContent='Ходов: '+moves;
       if(first.textContent===icon){
         first=null; found++; sound('room');
-        if(found===icons.length){reward(30);$('info').textContent=`Победа за ${moves} ходов!`}
+        if(found===icons.length){reward(30);earn(20);$('info').textContent=`Победа за ${moves} ходов! Монет: +20`}
       }else{
         lock=true; const other=first; first=null;
         setTimeout(()=>{c.textContent=other.textContent='?';lock=false},800);
@@ -156,3 +156,54 @@ for(const [text,start] of [['Игра: яблоки',apples],['Игра: пар�
   const b=document.createElement('button'); b.textContent=text; b.onclick=start;
   document.querySelector('.btns').appendChild(b);
 }
+
+// ===== Монеты и магазин =====
+s.coins=s.coins||0; s.owned=s.owned||[]; s.worn=s.worn||{};
+// slot: что куда надевается (в одном месте только одна вещь)
+const ITEMS={
+  bow:{name:'Бантик',price:20,slot:'neck',svg:'<path d="M150 218 L122 204 V232Z M150 218 L178 204 V232Z" fill="#e5484d"/><circle cx="150" cy="218" r="8" fill="#b4232a"/>'},
+  glasses:{name:'Очки',price:40,slot:'face',svg:'<g fill="none" stroke="#2b2340" stroke-width="5"><circle cx="122" cy="145" r="20"/><circle cx="178" cy="145" r="20"/><path d="M142 145H158"/></g>'},
+  cap:{name:'Кепка',price:60,slot:'head',svg:'<path d="M108 103 Q150 45 192 103Z" fill="#3b82f6"/><rect x="150" y="95" width="72" height="11" rx="5" fill="#1d4ed8"/>'},
+  crown:{name:'Корона',price:150,slot:'head',svg:'<path d="M115 102 L108 55 L133 78 L150 45 L167 78 L192 55 L185 102Z" fill="#ffd700" stroke="#b8860b" stroke-width="4"/>'}
+};
+const wear=document.createElementNS('http://www.w3.org/2000/svg','g');
+document.querySelector('.all').appendChild(wear);
+const wallet=document.createElement('p');
+wallet.style.cssText='margin:0;text-align:center;font-weight:700';
+$('stats').before(wallet);
+
+function dress(){
+  wear.innerHTML=Object.values(s.worn).map(id=>ITEMS[id]?ITEMS[id].svg:'').join('');
+  wallet.textContent='🪙 Монеты: '+s.coins;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+function earn(n){s.coins+=n;dress();save()}
+
+function shop(){
+  stopGame();
+  const g=document.createElement('div'); g.id='game';
+  g.innerHTML='<h2>Магазин</h2><p id="info" aria-live="polite"></p><div id="goods" style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:380px"></div><button id="exit">Назад к Пыжику</button>';
+  document.body.appendChild(g); $('exit').onclick=stopGame;
+  const list=()=>{
+    $('info').textContent='🪙 Монеты: '+s.coins+'. Монеты дают за мини-игры.';
+    $('goods').innerHTML='';
+    for(const [id,item] of Object.entries(ITEMS)){
+      const has=s.owned.includes(id), on=s.worn[item.slot]===id;
+      const b=document.createElement('button');
+      b.textContent=item.name+': '+(on?'снять':has?'надеть':'купить за '+item.price);
+      b.disabled=!has&&s.coins<item.price; b.style.opacity=b.disabled?.5:1;
+      b.onclick=()=>{
+        if(!has){s.coins-=item.price;s.owned.push(id);s.worn[item.slot]=id}
+        else if(on)delete s.worn[item.slot];
+        else s.worn[item.slot]=id;
+        sound('room'); dress(); save(); list();
+      };
+      $('goods').appendChild(b);
+    }
+  };
+  list();
+}
+const shopb=document.createElement('button'); shopb.textContent='Магазин'; shopb.onclick=shop;
+shopb.style.gridColumn='1 / -1';
+document.querySelector('.btns').appendChild(shopb);
+dress(); save();
