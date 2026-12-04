@@ -207,3 +207,14 @@ const shopb=document.createElement('button'); shopb.textContent='Магазин'
 shopb.style.gridColumn='1 / -1';
 document.querySelector('.btns').appendChild(shopb);
 dress(); save();
+
+// ===== Подпись и простая защита =====
+document.addEventListener('contextmenu',e=>{if(e.target.id!=='name')e.preventDefault()});
+document.addEventListener('keydown',e=>{
+  const k=e.code;
+  if(k==='F12'||(e.ctrlKey&&e.shiftKey&&['KeyI','KeyJ','KeyC'].includes(k))||(e.ctrlKey&&k==='KeyU'))e.preventDefault();
+});
+const sign=document.createElement('p');
+sign.textContent='© 2026 redin2wear. Все права защищены.';
+sign.style.cssText='margin:0;text-align:center;font-size:13px;color:var(--mute)';
+document.querySelector('main').appendChild(sign);
